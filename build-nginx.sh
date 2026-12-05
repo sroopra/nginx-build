@@ -190,6 +190,11 @@ resolve_versions() {
     [[ ${!v} =~ ^[0-9]+(\.[0-9]+)+$ ]] \
       || die "Cannot find the latest $v (result: '${!v}'). Set it yourself. Example: $v=x.y.z"
   done
+  # Post-quantum key exchange (ML-KEM) needs OpenSSL 3.5 or later.
+  # The README section "Post-quantum encryption" explains it.
+  if [[ $(printf '%s\n' 3.5.0 "$OPENSSL_VERSION" | sort -V | head -n 1) != 3.5.0 ]]; then
+    die "OpenSSL $OPENSSL_VERSION has no post-quantum key exchange (ML-KEM). Use OpenSSL 3.5 or later."
+  fi
   printf '  %-8s %s\n' nginx "$NGINX_VERSION ($NGINX_BRANCH)" \
     OpenSSL "$OPENSSL_VERSION (series: $OPENSSL_SERIES)" \
     PCRE2 "$PCRE2_VERSION" zlib "$ZLIB_VERSION"

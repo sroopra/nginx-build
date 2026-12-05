@@ -166,6 +166,42 @@ To turn HTTP/3 on:
 3. Open UDP port 443 in your firewall and your router.
 4. Run `sudo nginx -t && sudo systemctl reload nginx`.
 
+## Post-quantum encryption
+
+A large quantum computer can break the key exchange that HTTPS uses today (X25519 and ECDH). An attacker can record your encrypted traffic now and decrypt it later, when such a computer exists. A post-quantum key exchange (ML-KEM) prevents this. Large companies and the U.S. government urge everyone to start using it now.
+
+This script builds nginx with OpenSSL 3.5 or later, and it stops if you select an older OpenSSL. OpenSSL 3.5 uses the key exchange `X25519MLKEM768` by default. It is a hybrid: it combines X25519 and ML-KEM, so an attacker must break both. Current versions of Chrome, Edge, Firefox and Safari use it. Older clients use X25519 automatically, so nothing breaks.
+
+You do not have to do anything, unless your configuration selects the key exchange groups itself. Many guides add an `ssl_ecdh_curve` line without ML-KEM, and then nginx does not use it. To find such a line, run this command:
+
+```bash
+sudo nginx -T 2>/dev/null | grep -nE 'ssl_ecdh_curve|ssl_conf_command\s+(Groups|Curves)'
+```
+
+If the command shows no output, post-quantum key exchange is on. If it shows a line, change that line to:
+
+```nginx
+ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
+```
+
+Then run `sudo nginx -t && sudo systemctl reload nginx`. This also applies to HTTP/3.
+
+To make sure that it works, do one of these steps:
+
+1. In Chrome or Edge, open your Nextcloud address, press F12, and open the "Security" or "Privacy and security" panel. The key exchange is `X25519MLKEM768`.
+2. On a computer with OpenSSL 3.5 or later (for example Debian 13), run the command below. Change `cloud.example.com` to your address.
+
+   ```bash
+   openssl s_client -connect cloud.example.com:443 -groups X25519MLKEM768:X25519 </dev/null 2>&1 | grep -E 'group|Temp Key'
+   ```
+
+   If the output is `Negotiated TLS1.3 group: X25519MLKEM768`, post-quantum key exchange works. If the output is `Peer Temp Key: X25519`, it does not. Look for an `ssl_ecdh_curve` line again.
+
+What post-quantum key exchange does not protect:
+
+1. Your certificate (from Let's Encrypt, for example) uses RSA or ECDSA, which are not post-quantum. This is less urgent: an attacker must break the certificate during the connection, not years later. No certificate authority gives post-quantum certificates for browsers yet. When they do, a new OpenSSL and a new certificate are sufficient.
+2. TLS 1.2 has no post-quantum key exchange. Clients that support only TLS 1.2 continue to use the old key exchange.
+
 ## The service file
 
 The script writes a systemd service file to `/etc/systemd/system/nginx.service`. This file limits what nginx can do on the system. For example, nginx cannot write to system folders or home folders. A standard Nextcloud setup does not need these permissions.
@@ -207,7 +243,7 @@ Versions:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `NGINX_BRANCH` | `mainline` | `mainline` gets all fixes first, and the nginx team recommends it. `stable` gets only important fixes. |
-| `OPENSSL_SERIES` | `3.5` | `3.5` has long-term support until 2030-04-08. `4.1` has support for about 13 months. `latest` selects the newest. |
+| `OPENSSL_SERIES` | `3.5` | `3.5` has long-term support until 2030-04-08. Older lines are not possible, because they have no post-quantum key exchange. `4.1` has support for about 13 months. `latest` selects the newest. |
 | `NGINX_VERSION`, `OPENSSL_VERSION`, `PCRE2_VERSION`, `ZLIB_VERSION` | latest | Set one exact version, for example `NGINX_VERSION=1.31.9`. |
 
 Modules:
@@ -236,13 +272,14 @@ Flags:
 
 ## What the script does for security and speed
 
-The 5 measures are:
+The 6 measures are:
 
 1. A signature is cryptographic proof of who made a file. The script downloads with HTTPS only. It makes sure that each file has a signature from the key of its own project.
 2. It puts OpenSSL, PCRE2 and zlib into the nginx program file. Thus, OpenSSL updates from apt do not change nginx.
-3. It builds with the same hardening flags as Debian. Hardening flags make attacks on the program more difficult.
-4. It optimizes PCRE2 and zlib. Without the script's flags, nginx builds them without optimization, and gzip is slower.
-5. It limits the number of parallel jobs to the free memory. Thus, a Pi with 1 GB of memory does not run out of memory.
+3. It uses OpenSSL 3.5 or later. Thus, nginx uses post-quantum key exchange. See [Post-quantum encryption](#post-quantum-encryption).
+4. It builds with the same hardening flags as Debian. Hardening flags make attacks on the program more difficult.
+5. It optimizes PCRE2 and zlib. Without the script's flags, nginx builds them without optimization, and gzip is slower.
+6. It limits the number of parallel jobs to the free memory. Thus, a Pi with 1 GB of memory does not run out of memory.
 
 ## Speed tips for Nextcloud on a Pi
 
