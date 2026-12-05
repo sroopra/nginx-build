@@ -178,7 +178,7 @@ You do not have to do anything, unless your configuration selects the key exchan
 sudo nginx -T 2>/dev/null | grep -nE 'ssl_ecdh_curve|ssl_conf_command\s+(Groups|Curves)'
 ```
 
-If the command shows no output, post-quantum key exchange is on. If it shows a line, change that line to:
+If the command shows no output, post-quantum key exchange is on. The `ssl_ciphers` and `ssl_protocols` lines do not change it, if `ssl_protocols` includes `TLSv1.3`. If the command shows a line, change that line to:
 
 ```nginx
 ssl_ecdh_curve X25519MLKEM768:X25519:prime256v1:secp384r1;
