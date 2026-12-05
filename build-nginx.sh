@@ -274,8 +274,11 @@ download_sources() {
   fetch -o "$o.tar.gz.asc" "$url_openssl_dl/$o/$o.tar.gz.asc"
   fetch -o "$p.tar.gz"     "$url_pcre2_dl/$p/$p.tar.gz"
   fetch -o "$p.tar.gz.sig" "$url_pcre2_dl/$p/$p.tar.gz.sig"
+  # zlib.net sometimes sends an HTML "One moment, please..." page with
+  # HTTP status 200, not the file. "gzip -t" finds this.
   if ! { fetch -o "$z.tar.gz"     "$url_zlib_dl/$z.tar.gz" &&
-          fetch -o "$z.tar.gz.asc" "$url_zlib_dl/$z.tar.gz.asc"; }; then
+          fetch -o "$z.tar.gz.asc" "$url_zlib_dl/$z.tar.gz.asc" &&
+          gzip -t "$z.tar.gz" 2>/dev/null; }; then
     warn "The download from zlib.net failed. The script tries GitHub."
     fetch -o "$z.tar.gz"     "$url_zlib_gh/v$ZLIB_VERSION/$z.tar.gz"
     fetch -o "$z.tar.gz.asc" "$url_zlib_gh/v$ZLIB_VERSION/$z.tar.gz.asc"
