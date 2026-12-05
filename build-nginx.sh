@@ -190,6 +190,11 @@ resolve_versions() {
     [[ ${!v} =~ ^[0-9]+(\.[0-9]+)+$ ]] \
       || die "Cannot find the latest $v (result: '${!v}'). Set it yourself. Example: $v=x.y.z"
   done
+  # Post-quantum key exchange (ML-KEM) needs OpenSSL 3.5 or later.
+  # The README section "Post-quantum encryption" explains it.
+  if [[ $(printf '%s\n' 3.5.0 "$OPENSSL_VERSION" | sort -V | head -n 1) != 3.5.0 ]]; then
+    die "OpenSSL $OPENSSL_VERSION has no post-quantum key exchange (ML-KEM). Use OpenSSL 3.5 or later."
+  fi
   printf '  %-8s %s\n' nginx "$NGINX_VERSION ($NGINX_BRANCH)" \
     OpenSSL "$OPENSSL_VERSION (series: $OPENSSL_SERIES)" \
     PCRE2 "$PCRE2_VERSION" zlib "$ZLIB_VERSION"
@@ -269,8 +274,11 @@ download_sources() {
   fetch -o "$o.tar.gz.asc" "$url_openssl_dl/$o/$o.tar.gz.asc"
   fetch -o "$p.tar.gz"     "$url_pcre2_dl/$p/$p.tar.gz"
   fetch -o "$p.tar.gz.sig" "$url_pcre2_dl/$p/$p.tar.gz.sig"
+  # zlib.net sometimes sends an HTML "One moment, please..." page with
+  # HTTP status 200, not the file. "gzip -t" finds this.
   if ! { fetch -o "$z.tar.gz"     "$url_zlib_dl/$z.tar.gz" &&
-          fetch -o "$z.tar.gz.asc" "$url_zlib_dl/$z.tar.gz.asc"; }; then
+          fetch -o "$z.tar.gz.asc" "$url_zlib_dl/$z.tar.gz.asc" &&
+          gzip -t "$z.tar.gz" 2>/dev/null; }; then
     warn "The download from zlib.net failed. The script tries GitHub."
     fetch -o "$z.tar.gz"     "$url_zlib_gh/v$ZLIB_VERSION/$z.tar.gz"
     fetch -o "$z.tar.gz.asc" "$url_zlib_gh/v$ZLIB_VERSION/$z.tar.gz.asc"
